@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Big 3 — Pyramid Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #10171A;
+    --panel: #182226;
+    --panel-2: #1D292E;
+    --border: #2A3A40;
+    --text: #EAF1F2;
+    --text-dim: #7E9BA3;
+    --text-faint: #4E6167;
+    --amber: #E8A33D;
+    --amber-dim: rgba(232,163,61,0.16);
+    --teal: #4FC7B8;
+    --teal-dim: rgba(79,199,184,0.16);
+    --slate: #8FA3AA;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(ellipse at top, #14202399 0%, var(--bg) 55%);
+    background-color: var(--bg);
+    color: var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding: 24px 14px 40px;
+  }
+  .app{ width:100%; max-width:460px; }
+
+  /* header */
+  .header{ text-align:center; margin-bottom:18px; }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color: var(--text-dim); margin-bottom:6px;
+  }
+  h1{ font-size:20px; font-weight:700; margin:0; letter-spacing:-0.01em; }
+  .subtitle{ font-size:12.5px; color:var(--text-dim); margin-top:4px; }
+
+  /* overall progress rail */
+  .rail{ height:3px; background:var(--panel-2); border-radius:2px; overflow:hidden; margin:16px 0 20px; }
+  .rail-fill{ height:100%; background:linear-gradient(90deg,var(--teal),var(--amber)); width:0%; transition:width .3s linear; }
+
+  /* main phase card */
+  .card{
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:26px 20px 22px;
+    text-align:center;
+    position:relative;
+  }
+  .badge{
+    display:inline-flex; align-items:center; gap:6px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase;
+    padding:5px 12px; border-radius:999px;
+    margin-bottom:14px;
+  }
+  .badge.hold{ background:var(--amber-dim); color:var(--amber); }
+  .badge.rest{ background:var(--teal-dim); color:var(--teal); }
+  .badge.setup{ background:rgba(143,163,170,0.14); color:var(--slate); }
+  .badge.done{ background:var(--amber-dim); color:var(--amber); }
+  .badge-dot{ width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .badge-dot.pulse{ animation:pulse 1s infinite ease-in-out; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+
+  .exercise-name{ font-size:18px; font-weight:600; margin:0 0 2px; }
+  .exercise-sub{ font-size:13px; color:var(--text-dim); margin:0 0 18px; }
+
+  .timer{
+    font-family:'JetBrains Mono',monospace;
+    font-size:64px; font-weight:700; line-height:1;
+    letter-spacing:-0.02em;
+    margin: 6px 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer.hold{ color:var(--amber); }
+  .timer.rest{ color:var(--teal); }
+  .timer.setup{ color:var(--slate); }
+
+  .next-up{ font-size:12px; color:var(--text-faint); margin-top:10px; min-height:16px; }
+  .next-up b{ color:var(--text-dim); font-weight:600; }
+
+  /* pyramid */
+  .pyramid{ margin-top:22px; display:flex; flex-direction:column; gap:7px; align-items:center; }
+  .pyr-row{ display:flex; gap:5px; }
+  .tick{
+    width:16px; height:16px; border-radius:4px;
+    background: var(--panel-2);
+    border:1px solid var(--border);
+    transition: all .2s ease;
+  }
+  .tick.done{ background:var(--amber); border-color:var(--amber); }
+  .tick.current{ background:var(--amber); border-color:var(--amber); box-shadow:0 0 0 3px var(--amber-dim); animation:pulse 1s infinite ease-in-out; }
+  .tick.resting{ background:var(--teal-dim); border-color:var(--teal); }
+  .pyr-label{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-faint); }
+
+  /* controls */
+  .controls{ display:flex; gap:8px; margin-top:22px; }
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px;
+    border:none; border-radius:12px; cursor:pointer; padding:14px 0;
+    flex:1; transition: transform .08s ease, opacity .15s ease;
+    white-space:nowrap;
+  }
+  button:active{ transform: scale(0.97); }
+  .btn-primary{ background:var(--amber); color:#241705; }
+  .btn-secondary{ background:var(--panel-2); color:var(--text); border:1px solid var(--border); }
+  .btn-ghost{ background:transparent; color:var(--text-dim); border:1px solid var(--border); }
+  .btn-ghost:disabled, .btn-secondary:disabled{ opacity:.4; cursor:not-allowed; }
+
+  /* settings */
+  .settings{
+    margin-top:16px; border:1px solid var(--border); border-radius:14px;
+    background:var(--panel); overflow:hidden;
+  }
+  .settings summary{
+    list-style:none; cursor:pointer; padding:14px 16px;
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:13px; font-weight:600; color:var(--text-dim);
+  }
+  .settings summary::-webkit-details-marker{ display:none; }
+  .settings summary .chev{ transition:transform .2s ease; color:var(--text-faint); }
+  .settings[open] summary .chev{ transform:rotate(180deg); }
+  .settings-body{ padding:4px 16px 18px; border-top:1px solid var(--border); }
+
+  .field{ margin-top:16px; }
+  .field-label{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-dim); margin-bottom:8px; }
+  .field-label b{ color:var(--text); font-family:'JetBrains Mono',monospace; font-weight:600; }
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px;
+    background:var(--panel-2); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background:var(--amber); cursor:pointer; border:2px solid #241705;
+  }
+  .preset-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{
+    font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600;
+    padding:8px 12px; border-radius:9px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--text-dim); cursor:pointer;
+  }
+  .chip.active{ background:var(--amber-dim); border-color:var(--amber); color:var(--amber); }
+  .toggle-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+  .toggle{
+    font-size:12.5px; font-weight:600; padding:8px 12px; border-radius:9px;
+    border:1px solid var(--border); background:var(--panel-2); color:var(--text-dim); cursor:pointer;
+  }
+  .toggle.on{ background:var(--teal-dim); border-color:var(--teal); color:var(--teal); }
+  .toggle.off{ opacity:.55; }
+  .sound-row{ display:flex; align-items:center; justify-content:space-between; margin-top:16px; }
+  .footnote{ font-size:11.5px; color:var(--text-faint); margin-top:16px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="eyebrow">McGill Big 3 · Descending Pyramid</div>
+    <h1>Core Stability Timer</h1>
+    <div class="subtitle" id="totalTimeLabel">—</div>
+  </div>
+
+  <div class="rail"><div class="rail-fill" id="railFill"></div></div>
+
+  <div class="card">
+    <div class="badge setup" id="badge"><span class="badge-dot"></span><span id="badgeText">Ready</span></div>
+    <div class="exercise-name" id="exerciseName">Set your options below</div>
+    <div class="exercise-sub" id="exerciseSub">Then hit Start</div>
+    <div class="timer setup" id="timerDisplay">00:00</div>
+    <div class="next-up" id="nextUp"></div>
+
+    <div class="pyramid" id="pyramid"></div>
+
+    <div class="controls">
+      <button class="btn-secondary" id="resetBtn">Reset</button>
+      <button class="btn-ghost" id="backBtn" disabled>← Back</button>
+      <button class="btn-primary" id="startBtn">Start</button>
+      <button class="btn-ghost" id="skipBtn" disabled>Skip →</button>
+    </div>
+  </div>
+
+  <details class="settings" id="settingsPanel" open>
+    <summary>Protocol settings <span class="chev">▾</span></summary>
+    <div class="settings-body">
+
+      <div class="field">
+        <div class="field-label">Pyramid scheme</div>
+        <div class="preset-row" id="presetRow"></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Hold per rep <b id="holdVal">10s</b></div>
+        <input type="range" id="holdRange" min="5" max="15" value="10">
+      </div>
+
+      <div class="field">
+        <div class="field-label">Rest between reps <b id="restRepVal">5s</b></div>
+        <input type="range" id="restRepRange" min="2" max="10" value="5">
+      </div>
+
+      <div class="field">
+        <div class="field-label">Rest between tiers / sides <b id="restTierVal">30s</b></div>
+        <input type="range" id="restTierRange" min="15" max="30" value="30">
+      </div>
+
+      <div class="field">
+        <div class="field-label">Exercises included</div>
+        <div class="toggle-row" id="exerciseToggles"></div>
+      </div>
+
+      <div class="sound-row">
+        <span style="font-size:12.5px;color:var(--text-dim);font-weight:600;">Sound cues</span>
+        <button class="toggle on" id="soundToggle" style="padding:8px 14px;">On</button>
+      </div>
+
+      <div class="footnote">
+        McGill's default is a 5–3–1 pyramid of 8–10s holds, ~4s between reps, ~25s between tiers — sub-maximal brace, stop before form breaks down. Regress the exercise, not the numbers, if something hurts.
+      </div>
+    </div>
+  </details>
+
+</div>
+
+<script>
+const EXERCISES = [
+  { key:'curlup',    name:'Modified Curl-Up', hasSides:false },
+  { key:'sideplank', name:'Side Plank',       hasSides:true  },
+  { key:'birddog',   name:'Bird Dog',         hasSides:true  },
+];
+const PRESETS = { '5-3-1':[5,3,1], '6-4-2':[6,4,2], '4-3-2':[4,3,2], '3-2-1':[3,2,1] };
+const SIDE_LABEL = { L:'Left', R:'Right', null:'' };
+
+let settings = {
+  preset:'5-3-1',
+  holdSec:10,
+  restRepSec:5,
+  restTierSec:30,
+  prepSec:5,
+  enabled:{ curlup:true, sideplank:true, birddog:true },
+  sound:true,
+};
+
+let queue = [];
+let idx = -1;
+let remaining = 0;
+let running = false;
+let rafId = null;
+let lastTs = null;
+let totalDuration = 0;
+let elapsedBefore = 0;
+
+// ---------- build queue ----------
+function buildQueue(){
+  const q = [];
+  const active = EXERCISES.filter(e => settings.enabled[e.key]);
+  const tiers = PRESETS[settings.preset];
+  active.forEach((ex, exI) => {
+    const sides = ex.hasSides ? ['L','R'] : [null];
+    sides.forEach((side, sideI) => {
+      const groupKey = ex.key + '|' + side;
+      q.push({ kind:'setup', exercise:ex, side, groupKey, duration:settings.prepSec });
+      tiers.forEach((reps, tierI) => {
+        for(let r=1; r<=reps; r++){
+          q.push({ kind:'hold', exercise:ex, side, groupKey, tierI, rep:r, tierReps:reps, duration:settings.holdSec });
+          if(r < reps) q.push({ kind:'restRep', exercise:ex, side, groupKey, tierI, rep:r, tierReps:reps, duration:settings.restRepSec });
+        }
+        if(tierI < tiers.length - 1){
+          q.push({ kind:'restTier', exercise:ex, side, groupKey, tierI, duration:settings.restTierSec, transition:false });
+        }
+      });
+      const isLastSide = sideI === sides.length - 1;
+      const isLastExercise = exI === active.length - 1;
+      if(!(isLastSide && isLastExercise)){
+        let nextLabel;
+        if(!isLastSide){
+          nextLabel = `${ex.name} — ${SIDE_LABEL[sides[sideI+1]]}`;
+        } else {
+          const nextEx = active[exI+1];
+          nextLabel = nextEx.name + (nextEx.hasSides ? ' — Left' : '');
+        }
+        q.push({ kind:'restTier', exercise:ex, side, groupKey, tierI: tiers.length-1, duration:settings.restTierSec, transition:true, nextLabel });
+      }
+    });
+  });
+  q.push({ kind:'done' });
+  return q;
+}
+
+function totalTime(q){
+  return q.reduce((s,p) => s + (p.duration || 0), 0);
+}
+
+function fmt(sec){
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec/60), s = sec%60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// ---------- audio ----------
+let actx = null;
+function ensureAudio(){
+  if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freq, dur, vol=0.18){
+  if(!settings.sound) return;
+  try{
+    ensureAudio();
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type='sine'; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(vol, actx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime+dur);
+    osc.connect(gain); gain.connect(actx.destination);
+    osc.start(); osc.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+function cueForPhaseStart(phase){
+  if(phase.kind==='hold') beep(880,0.12);
+  else if(phase.kind==='restRep') beep(520,0.1);
+  else if(phase.kind==='restTier') beep(440,0.15);
+  else if(phase.kind==='setup') beep(660,0.1);
+  else if(phase.kind==='done'){ beep(660,0.12); setTimeout(()=>beep(880,0.12),150); setTimeout(()=>beep(1046,0.2),300); }
+}
+
+// ---------- rendering ----------
+const el = {
+  badge: document.getElementById('badge'),
+  badgeText: document.getElementById('badgeText'),
+  exerciseName: document.getElementById('exerciseName'),
+  exerciseSub: document.getElementById('exerciseSub'),
+  timer: document.getElementById('timerDisplay'),
+  nextUp: document.getElementById('nextUp'),
+  pyramid: document.getElementById('pyramid'),
+  railFill: document.getElementById('railFill'),
+  startBtn: document.getElementById('startBtn'),
+  resetBtn: document.getElementById('resetBtn'),
+  skipBtn: document.getElementById('skipBtn'),
+  backBtn: document.getElementById('backBtn'),
+  totalTimeLabel: document.getElementById('totalTimeLabel'),
+};
+
+function groupHolds(groupKey){
+  return queue.filter(p => p.kind==='hold' && p.groupKey===groupKey);
+}
+
+function renderPyramid(phase){
+  el.pyramid.innerHTML = '';
+  if(!phase || phase.kind==='done'){ return; }
+  const groupKey = phase.groupKey;
+  const holds = groupHolds(groupKey);
+  if(holds.length===0) return;
+
+  let completedCount;
+  if(phase.kind==='setup') completedCount = -1;
+  else if(phase.kind==='hold') completedCount = holds.findIndex(h => h.tierI===phase.tierI && h.rep===phase.rep);
+  else if(phase.kind==='restRep') completedCount = holds.findIndex(h => h.tierI===phase.tierI && h.rep===phase.rep);
+  else if(phase.kind==='restTier') completedCount = holds.reduce((n,h)=> n + (h.tierI<=phase.tierI ? 1:0), 0) - 1;
+
+  const tiers = PRESETS[settings.preset];
+  // render apex (fewest reps) at top -> base (most reps) at bottom = real pyramid shape
+  for(let t = tiers.length-1; t>=0; t--){
+    const reps = tiers[t];
+    const row = document.createElement('div');
+    row.className = 'pyr-row';
+    for(let r=1; r<=reps; r++){
+      const globalIdx = holds.findIndex(h => h.tierI===t && h.rep===r);
+      const tick = document.createElement('div');
+      tick.className = 'tick';
+      if(phase.kind==='restRep' && globalIdx===completedCount){
+        tick.className += ' resting';
+      } else if(phase.kind==='hold' && globalIdx===completedCount){
+        tick.className += ' current';
+      } else if(globalIdx <= completedCount){
+        tick.className += ' done';
+      }
+      row.appendChild(tick);
+    }
+    el.pyramid.appendChild(row);
+  }
+}
+
+function render(){
+  const phase = queue[idx];
+  if(!phase){
+    el.badge.className='badge setup'; el.badgeText.textContent='Ready';
+    el.exerciseName.textContent='Set your options below';
+    el.exerciseSub.textContent='Then hit Start';
+    el.timer.className='timer setup'; el.timer.textContent = fmt(settings.prepSec);
+    el.nextUp.textContent=''; el.pyramid.innerHTML=''; el.railFill.style.width='0%';
+    return;
+  }
+
+  if(phase.kind==='done'){
+    el.badge.className='badge done'; el.badgeText.innerHTML='<span class="badge-dot"></span>Complete';
+    el.exerciseName.textContent='Session complete';
+    el.exerciseSub.textContent='Nice work — walk it off for a minute before anything else.';
+    el.timer.className='timer hold'; el.timer.textContent='✓ Done';
+    el.nextUp.textContent='';
+    el.pyramid.innerHTML='';
+    el.railFill.style.width='100%';
+    el.skipBtn.disabled = true;
+    el.startBtn.textContent = 'Start over';
+    return;
+  }
+
+  const sideStr = phase.side ? ` — ${SIDE_LABEL[phase.side]}` : '';
+  el.exerciseName.textContent = phase.exercise.name + sideStr;
+
+  if(phase.kind==='setup'){
+    el.badge.className='badge setup'; el.badgeText.innerHTML='<span class="badge-dot pulse"></span>Get ready';
+    el.exerciseSub.textContent = 'Get into position, brace lightly';
+    el.timer.className='timer setup';
+  } else if(phase.kind==='hold'){
+    el.badge.className='badge hold'; el.badgeText.innerHTML='<span class="badge-dot pulse"></span>Contract';
+    el.exerciseSub.textContent = `Tier ${phase.tierI+1} of ${PRESETS[settings.preset].length} · Rep ${phase.rep} of ${phase.tierReps}`;
+    el.timer.className='timer hold';
+  } else if(phase.kind==='restRep'){
+    el.badge.className='badge rest'; el.badgeText.innerHTML='<span class="badge-dot"></span>Rest';
+    el.exerciseSub.textContent = `Reset form · next rep ${phase.rep+1} of ${phase.tierReps}`;
+    el.timer.className='timer rest';
+  } else if(phase.kind==='restTier'){
+    el.badge.className='badge rest'; el.badgeText.innerHTML='<span class="badge-dot"></span>Rest';
+    el.exerciseSub.textContent = phase.transition ? 'Rest before next exercise/side' : 'Rest before next tier';
+    el.timer.className='timer rest';
+  }
+
+  el.timer.textContent = fmt(remaining);
+  el.nextUp.innerHTML = phase.transition ? `Up next: <b>${phase.nextLabel}</b>` : '';
+
+  renderPyramid(phase);
+
+  const doneSoFar = queue.slice(0, idx).reduce((s,p)=>s+(p.duration||0),0) + (phase.duration - remaining);
+  el.railFill.style.width = `${Math.min(100, (doneSoFar/totalDuration)*100)}%`;
+}
+
+// ---------- playback loop ----------
+function tick(ts){
+  if(!running) return;
+  if(lastTs===null) lastTs = ts;
+  const dt = (ts - lastTs)/1000;
+  lastTs = ts;
+  remaining -= dt;
+  if(remaining <= 0){
+    advancePhase();
+  } else {
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+let lastBackTap = 0;
+const BACK_DOUBLE_TAP_MS = 1200;
+
+function restartCurrentPhase(){
+  if(idx < 0 || !queue[idx] || queue[idx].kind==='done') return;
+  const phase = queue[idx];
+  remaining = phase.duration;
+  cueForPhaseStart(phase);
+  render();
+  lastTs = null;
+  if(running){
+    if(rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+function stepToPreviousPhase(){
+  if(idx <= 0) return;
+  idx--;
+  const phase = queue[idx];
+  remaining = phase.duration;
+  cueForPhaseStart(phase);
+  el.startBtn.disabled = false;
+  el.skipBtn.disabled = false;
+  el.backBtn.disabled = (idx === 0);
+  el.startBtn.textContent = running ? 'Pause' : 'Resume';
+  render();
+  lastTs = null;
+  if(running){
+    if(rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+function goBack(){
+  const now = Date.now();
+  if(now - lastBackTap < BACK_DOUBLE_TAP_MS){
+    lastBackTap = 0; // consumed — avoid a triple-tap chaining further back
+    stepToPreviousPhase();
+  } else {
+    lastBackTap = now;
+    restartCurrentPhase();
+  }
+}
+
+function advancePhase(){
+  idx++;
+  const phase = queue[idx];
+  if(!phase || phase.kind==='done'){
+    idx = queue.length-1;
+    running = false;
+    cueForPhaseStart({kind:'done'});
+    render();
+    el.startBtn.disabled = false;
+    el.skipBtn.disabled = true;
+    return;
+  }
+  remaining = phase.duration;
+  cueForPhaseStart(phase);
+  render();
+  lastTs = null;
+  rafId = requestAnimationFrame(tick);
+  el.backBtn.disabled = (idx === 0);
+}
+
+function start(){
+  if(idx >= queue.length-1 && queue[idx] && queue[idx].kind==='done'){
+    resetAll();
+  }
+  if(idx === -1){
+    idx = 0;
+    remaining = queue[0].duration;
+    cueForPhaseStart(queue[0]);
+  }
+  running = true;
+  lastTs = null;
+  el.startBtn.textContent = 'Pause';
+  el.skipBtn.disabled = false;
+  el.backBtn.disabled = (idx === 0);
+  document.getElementById('settingsPanel').open = false;
+  rafId = requestAnimationFrame(tick);
+}
+
+function pause(){
+  running = false;
+  if(rafId) cancelAnimationFrame(rafId);
+  el.startBtn.textContent = 'Resume';
+}
+
+function resetAll(){
+  running = false;
+  lastBackTap = 0;
+  if(rafId) cancelAnimationFrame(rafId);
+  queue = buildQueue();
+  totalDuration = totalTime(queue);
+  idx = -1;
+  remaining = 0;
+  el.startBtn.textContent = 'Start';
+  el.startBtn.disabled = false;
+  el.skipBtn.disabled = true;
+  el.backBtn.disabled = true;
+  el.totalTimeLabel.textContent = `Full protocol ≈ ${fmt(totalDuration)}`;
+  render();
+}
+
+el.startBtn.addEventListener('click', () => {
+  ensureAudio(); // unlock audio on this direct user tap
+  if(running) pause();
+  else start();
+});
+el.resetBtn.addEventListener('click', resetAll);
+el.backBtn.addEventListener('click', () => {
+  goBack();
+});
+el.skipBtn.addEventListener('click', () => {
+  lastBackTap = 0;
+  if(idx < 0) return;
+  advancePhase();
+});
+
+// ---------- settings wiring ----------
+const presetRow = document.getElementById('presetRow');
+Object.keys(PRESETS).forEach(key => {
+  const chip = document.createElement('div');
+  chip.className = 'chip' + (key===settings.preset ? ' active' : '');
+  chip.textContent = key;
+  chip.addEventListener('click', () => {
+    settings.preset = key;
+    [...presetRow.children].forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    resetAll();
+  });
+  presetRow.appendChild(chip);
+});
+
+const exToggleRow = document.getElementById('exerciseToggles');
+EXERCISES.forEach(ex => {
+  const t = document.createElement('div');
+  t.className = 'toggle on';
+  t.textContent = ex.name;
+  t.addEventListener('click', () => {
+    const enabledCount = Object.values(settings.enabled).filter(Boolean).length;
+    if(settings.enabled[ex.key] && enabledCount===1) return; // keep at least one
+    settings.enabled[ex.key] = !settings.enabled[ex.key];
+    t.className = 'toggle ' + (settings.enabled[ex.key] ? 'on' : 'off');
+    resetAll();
+  });
+  exToggleRow.appendChild(t);
+});
+
+document.getElementById('holdRange').addEventListener('input', e => {
+  settings.holdSec = +e.target.value;
+  document.getElementById('holdVal').textContent = settings.holdSec + 's';
+  resetAll();
+});
+document.getElementById('restRepRange').addEventListener('input', e => {
+  settings.restRepSec = +e.target.value;
+  document.getElementById('restRepVal').textContent = settings.restRepSec + 's';
+  resetAll();
+});
+document.getElementById('restTierRange').addEventListener('input', e => {
+  settings.restTierSec = +e.target.value;
+  document.getElementById('restTierVal').textContent = settings.restTierSec + 's';
+  resetAll();
+});
+document.getElementById('soundToggle').addEventListener('click', e => {
+  settings.sound = !settings.sound;
+  e.target.textContent = settings.sound ? 'On' : 'Off';
+  e.target.className = 'toggle ' + (settings.sound ? 'on' : 'off');
+});
+
+// init
+resetAll();
+</script>
+</body>
+</html>
